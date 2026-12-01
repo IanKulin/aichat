@@ -19,22 +19,22 @@ describe("ProviderController Tests", () => {
           defaultModel: "gpt-4o-mini",
         },
         {
-          id: "anthropic",
-          name: "Anthropic",
-          models: ["claude-3-5-haiku-20241022", "claude-3-5-sonnet-20241022"],
-          defaultModel: "claude-3-5-haiku-20241022",
+          id: "deepseek",
+          name: "DeepSeek",
+          models: ["deepseek-chat"],
+          defaultModel: "deepseek-chat",
         },
       ],
       validateProvider: (provider: string) =>
-        provider === "openai" || provider === "anthropic",
-      getAvailableProviders: () => ["openai", "anthropic"],
+        provider === "openai" || provider === "deepseek",
+      getAvailableProviders: () => ["openai", "deepseek"],
       validateApiKey: (provider) => ({
         valid: true,
         message: `${provider} configured`,
       }),
       validateAllProviders: () => ({
         openai: { valid: true, message: "OpenAI configured" },
-        anthropic: { valid: false, message: "Anthropic not configured" },
+        deepseek: { valid: false, message: "DeepSeek not configured" },
       }),
       getProviderModel: () => ({ model: "mock-model" }),
     } as ProviderService;
@@ -61,12 +61,12 @@ describe("ProviderController Tests", () => {
           assert.ok(Array.isArray(openaiProvider.models));
           assert.ok(openaiProvider.models.includes("gpt-4o-mini"));
 
-          const anthropicProvider = data.providers.find(
-            (p) => p.id === "anthropic"
+          const deepseekProvider = data.providers.find(
+            (p) => p.id === "deepseek"
           );
-          assert.ok(anthropicProvider);
-          assert.strictEqual(anthropicProvider.name, "Anthropic");
-          assert.ok(Array.isArray(anthropicProvider.models));
+          assert.ok(deepseekProvider);
+          assert.strictEqual(deepseekProvider.name, "DeepSeek");
+          assert.ok(Array.isArray(deepseekProvider.models));
 
           assert.strictEqual(data.default, "openai");
 

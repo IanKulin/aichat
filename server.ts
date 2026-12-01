@@ -76,7 +76,7 @@ Object.entries(providerValidations).forEach(([provider, validation]) => {
 if (availableProviders.length === 0) {
   logger.warn(" No valid API keys found");
   logger.warn(
-    "   Please set at least one of: OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, DEEPSEEK_API_KEY"
+    "   Please set at least one of: OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, DEEPSEEK_API_KEY, OPENROUTER_API_KEY"
   );
   logger.warn("   Example: export OPENAI_API_KEY=sk-your-key-here");
 } else {

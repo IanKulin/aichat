@@ -15,7 +15,7 @@ describe("Configuration Tests (DI Container)", () => {
   describe("providerConfigs via ConfigService", () => {
     test("should have all required providers", async () => {
       await setupServices();
-      const expectedProviders = ["openai", "google", "anthropic", "deepseek"];
+      const expectedProviders = ["openai", "google", "deepseek", "openrouter"];
       const providerConfigs = configService.getProviderConfigs();
       const actualProviders = Object.keys(providerConfigs);
 
@@ -80,25 +80,6 @@ describe("Configuration Tests (DI Container)", () => {
         "Google should include gemini-2.5-flash-lite"
       );
       assert.strictEqual(googleConfig.defaultModel, "gemini-2.5-flash-lite");
-    });
-
-    test("should have expected core models for Anthropic", async () => {
-      await setupServices();
-      const anthropicConfig = configService.getProviderConfig("anthropic");
-
-      // Test that core models are present (but allow for additional models)
-      assert.ok(
-        anthropicConfig.models.some((model) => model.includes("claude")),
-        "Anthropic should have Claude models"
-      );
-      assert.ok(
-        anthropicConfig.models.includes("claude-3-5-haiku-20241022"),
-        "Anthropic should include claude-3-5-haiku-20241022"
-      );
-      assert.strictEqual(
-        anthropicConfig.defaultModel,
-        "claude-3-5-haiku-20241022"
-      );
     });
 
     test("should have expected core models for DeepSeek", async () => {

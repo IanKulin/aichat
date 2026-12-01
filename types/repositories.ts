@@ -1,6 +1,5 @@
 // types/repositories.ts - Repository types and abstract classes
 
-import type { LanguageModel } from "ai";
 import type { ChatMessage } from "./core.ts";
 import type { SupportedProvider, ProviderConfig } from "./provider.ts";
 import type { ApiKeyValidation } from "./core.ts";
@@ -76,7 +75,15 @@ export abstract class ChatRepository {
 // Provider Repository Types
 // ============================================================================
 
-export type ProviderInstance = LanguageModel;
+/**
+ * Plain descriptor of a configured provider/model. Contains no API key; keys
+ * are read from the environment at call time.
+ */
+export type ProviderInstance = {
+  provider: SupportedProvider;
+  model: string;
+  baseUrl: string;
+};
 
 export abstract class ProviderRepository {
   abstract getProvider(

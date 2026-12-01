@@ -40,13 +40,7 @@ describe("Settings Validators", () => {
     });
 
     it("should accept all valid providers", () => {
-      const providers = [
-        "openai",
-        "anthropic",
-        "google",
-        "deepseek",
-        "openrouter",
-      ];
+      const providers = ["openai", "google", "deepseek", "openrouter"];
 
       for (const provider of providers) {
         const { req, res, next } = createMocks();
@@ -155,13 +149,7 @@ describe("Settings Validators", () => {
     });
 
     it("should accept all valid providers", () => {
-      const providers = [
-        "openai",
-        "anthropic",
-        "google",
-        "deepseek",
-        "openrouter",
-      ];
+      const providers = ["openai", "google", "deepseek", "openrouter"];
 
       for (const provider of providers) {
         const { req, res, next } = createMocks();

@@ -1,6 +1,6 @@
 # AI Chat
 
-**AI Chat** is a web interface to allow LLM chat using API keys from multiple providers (OpenAI, Anthropic, Google, DeepSeek, OpenRouter).
+**AI Chat** is a web interface to allow LLM chat using API keys from multiple providers (OpenAI, Google, DeepSeek, OpenRouter; Anthropic models are available via OpenRouter).
 
 ## Features
 
@@ -51,7 +51,6 @@ When limits are exceeded, the server returns a 429 status with a user-friendly e
 Create a `.env` file with at least one of the following:
 ```
 OPENAI_API_KEY=your_key_here
-ANTHROPIC_API_KEY=your_key_here
 GOOGLE_GENERATIVE_AI_API_KEY=your_key_here
 DEEPSEEK_API_KEY=your_key_here
 OPENROUTER_API_KEY=your_key_here
@@ -72,7 +71,7 @@ Add a new model
   `npm run add-model add openai gpt-4o`
 
 Add and set as default
-  `npm run add-model add anthropic claude-3-opus-20240229 --default`
+  `npm run add-model add deepseek deepseek-reasoner --default`
 
 List all models
   `npm run add-model list`

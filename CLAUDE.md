@@ -4,7 +4,7 @@ This file provides guidance to developers when working with code in this reposit
 
 ## Project Overview
 
-This is a Node.js/Express web application that provides a chat interface for interacting with multiple AI providers (OpenAI, Anthropic, Google, DeepSeek, OpenRouter). It's a server-side rendered application with a single-page frontend that makes API calls to various AI services. The application includes SQLite-based chat persistence for conversation history management.
+This is a Node.js/Express web application that provides a chat interface for interacting with multiple AI providers (OpenAI, Google, DeepSeek, OpenRouter). It's a server-side rendered application with a single-page frontend that makes API calls to various AI services. The application includes SQLite-based chat persistence for conversation history management.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ The application follows a layered architecture with dependency injection:
 
 - **Backend**: Express.js server (`server.ts`) that handles API routes and serves static files
 - **Frontend**: Single HTML file (`public/index.html`) with organized CSS (`public/css/`) and JavaScript assets (`public/js/`)
-- **API Client**: AI SDK integration module (`lib/ai-client.ts`) that handles multi-provider API communication using Vercel AI SDK
+- **LLM Client**: Small `fetch`-based client (`lib/llm-client.ts`) that talks to OpenAI-compatible `/chat/completions` endpoints for every provider (no SDK, no retries, 60s timeout)
 - **Controllers**: Route handlers that orchestrate services (`controllers/`)
 - **Services**: Business logic layer with dependency injection (`services/`)
 - **Repositories**: Data access layer for configuration, provider management, and chat persistence (`repositories/`)
@@ -38,7 +38,6 @@ The application follows a layered architecture with dependency injection:
 Required environment variables (at least one must be set):
 - `OPENAI_API_KEY`
 - `GOOGLE_GENERATIVE_AI_API_KEY`
-- `ANTHROPIC_API_KEY`
 - `DEEPSEEK_API_KEY`
 - `OPENROUTER_API_KEY`
 - `PORT`: Optional, defaults to 3000
@@ -84,7 +83,8 @@ The frontend is a single HTML page with modular JavaScript architecture:
     - `chat.ts`: Chat request validators
     - `conversation.ts`: Conversation management validators
     - `settings.ts`: Settings endpoint validators
-- `lib/ai-client.ts`: AI SDK client with multi-provider support and API key validation
+- `lib/llm-client.ts`: fetch-based chat completion client (`createChatCompletion`, `LlmError`) with per-provider/model request quirks
+- `lib/provider-constants.ts`: Provider metadata (name, env var, base URL) and helpers
 - `lib/container.ts`: Dependency injection container
 - `lib/database.ts`: SQLite database connection and initialization
 - `lib/logger.ts`: Simple logging wrapper using @iankulin/logger

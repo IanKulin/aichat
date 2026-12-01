@@ -18,7 +18,6 @@ class MockSettingsService extends SettingsService {
   async getApiKeys(): Promise<Record<SupportedProvider, ApiKeyStatus>> {
     const result: Record<SupportedProvider, ApiKeyStatus> = {
       openai: { configured: false },
-      anthropic: { configured: false },
       google: { configured: false },
       deepseek: { configured: false },
       openrouter: { configured: false },
@@ -106,7 +105,7 @@ describe("SettingsController Tests", () => {
       assert.strictEqual(res.statusCode, 200);
       assert.ok(res.jsonData);
       assert.strictEqual(res.jsonData.openai.configured, false);
-      assert.strictEqual(res.jsonData.anthropic.configured, false);
+      assert.strictEqual(res.jsonData.deepseek.configured, false);
     });
 
     it("should return configured keys with masked values", async () => {
@@ -145,7 +144,6 @@ describe("SettingsController Tests", () => {
     it("should accept all supported providers", async () => {
       const providers: SupportedProvider[] = [
         "openai",
-        "anthropic",
         "google",
         "deepseek",
         "openrouter",
@@ -188,7 +186,6 @@ describe("SettingsController Tests", () => {
     it("should accept all supported providers for deletion", async () => {
       const providers: SupportedProvider[] = [
         "openai",
-        "anthropic",
         "google",
         "deepseek",
         "openrouter",

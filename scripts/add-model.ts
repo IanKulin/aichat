@@ -150,12 +150,12 @@ Commands:
 
 Examples:
   npm run add-model add openai gpt-4o
-  npm run add-model add anthropic claude-3-opus-20240229 --default
+  npm run add-model add deepseek deepseek-reasoner --default
   npm run add-model list
   npm run add-model list openai
   npm run add-model default google gemini-2.5-pro
 
-Available providers: openai, anthropic, google, deepseek
+Available providers: openai, google, deepseek, openrouter
 `);
 }
 

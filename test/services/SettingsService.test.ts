@@ -1,6 +1,6 @@
 // test/services/SettingsService.test.ts - Tests for SettingsService
 
-import { describe, it, beforeEach } from "node:test";
+import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
 import { DefaultSettingsService } from "../../services/SettingsService.ts";
 import type { ISettingsRepository } from "../../repositories/SettingsRepository.ts";
@@ -11,7 +11,9 @@ import type {
   ApiKeyValidation,
   ProviderConfig,
 } from "../../lib/types.ts";
-import { MockLanguageModelV2 } from "ai/test";
+import type { ProviderInstance } from "../../types/repositories.ts";
+
+const originalFetch = globalThis.fetch;
 
 // Mock implementations
 class MockSettingsRepository implements ISettingsRepository {
@@ -28,7 +30,6 @@ class MockSettingsRepository implements ISettingsRepository {
   getAllApiKeys(): Record<SupportedProvider, string | null> {
     return {
       openai: this.keys.get("openai") || null,
-      anthropic: this.keys.get("anthropic") || null,
       google: this.keys.get("google") || null,
       deepseek: this.keys.get("deepseek") || null,
       openrouter: this.keys.get("openrouter") || null,
@@ -47,12 +48,6 @@ class MockConfigService extends ConfigService {
       models: ["gpt-4o-mini"],
       defaultModel: "gpt-4o-mini",
       testModel: "gpt-4o-mini",
-    },
-    anthropic: {
-      name: "Anthropic",
-      models: ["claude-3-5-haiku-20241022"],
-      defaultModel: "claude-3-5-haiku-20241022",
-      testModel: "claude-3-5-haiku-20241022",
     },
     google: {
       name: "Google",
@@ -96,23 +91,17 @@ class MockProviderRepository extends ProviderRepository {
   };
   private shouldThrowOnGetProvider = false;
 
-  getProvider(_provider: SupportedProvider, model: string): unknown {
+  getProvider(_provider: SupportedProvider, model: string): ProviderInstance {
     // If validation should fail, throw an error here to simulate API call failure
     if (this.shouldThrowOnGetProvider) {
       throw new Error("API call failed - network error");
     }
 
-    // Return a mock AI SDK provider that can handle generateText calls
-    return new MockLanguageModelV2({
+    return {
       provider: _provider,
-      modelId: model,
-      doGenerate: async () => ({
-        text: "test response",
-        finishReason: "stop" as const,
-        usage: { promptTokens: 1, completionTokens: 1 },
-        rawResponse: { headers: {} },
-      }),
-    });
+      model,
+      baseUrl: "https://api.example.test/v1",
+    };
   }
 
   validateApiKey(_provider: SupportedProvider): ApiKeyValidation {
@@ -166,7 +155,6 @@ describe("SettingsService Tests", () => {
       const result = await service.getApiKeys();
 
       assert.strictEqual(result.openai.configured, false);
-      assert.strictEqual(result.anthropic.configured, false);
       assert.strictEqual(result.google.configured, false);
       assert.strictEqual(result.deepseek.configured, false);
       assert.strictEqual(result.openrouter.configured, false);
@@ -174,14 +162,13 @@ describe("SettingsService Tests", () => {
 
     it("should return configured status for providers with keys", async () => {
       mockSettingsRepo.setApiKey("openai", "sk-test-123456789012");
-      mockSettingsRepo.setApiKey("anthropic", "sk-ant-123456789012");
+      mockSettingsRepo.setApiKey("deepseek", "sk-ds-1234567890123");
 
       const result = await service.getApiKeys();
 
       assert.strictEqual(result.openai.configured, true);
-      assert.strictEqual(result.anthropic.configured, true);
+      assert.strictEqual(result.deepseek.configured, true);
       assert.strictEqual(result.google.configured, false);
-      assert.strictEqual(result.deepseek.configured, false);
       assert.strictEqual(result.openrouter.configured, false);
     });
 
@@ -283,6 +270,84 @@ describe("SettingsService Tests", () => {
         "sk-test-123456789012",
         "Key should be saved despite API validation failure"
       );
+    });
+  });
+
+  describe("setApiKey API validation (fetch)", () => {
+    let calls: Array<{ url: string; body: any }>;
+    let respond: () => Response;
+
+    beforeEach(() => {
+      calls = [];
+      respond = () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: "hi" } }] }),
+          { status: 200 }
+        );
+      globalThis.fetch = (async (url: string, init: RequestInit) => {
+        calls.push({ url, body: JSON.parse(init.body as string) });
+        return respond();
+      }) as typeof fetch;
+    });
+
+    afterEach(() => {
+      globalThis.fetch = originalFetch;
+    });
+
+    it("should validate a working key with a minimal call", async () => {
+      const result = await service.setApiKey("openai", "sk-test-123456789012");
+
+      assert.strictEqual(result.valid, true);
+      assert.match(result.message, /validated successfully/);
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(
+        calls[0].url,
+        "https://api.example.test/v1/chat/completions"
+      );
+      assert.strictEqual(calls[0].body.model, "gpt-4o-mini");
+      assert.strictEqual(calls[0].body.max_completion_tokens, 16);
+      assert.deepStrictEqual(calls[0].body.messages, [
+        { role: "user", content: "test" },
+      ]);
+    });
+
+    it("should report failure on a 401 but keep the key saved", async () => {
+      respond = () =>
+        new Response(
+          JSON.stringify({ error: { message: "Incorrect API key" } }),
+          {
+            status: 401,
+          }
+        );
+
+      const result = await service.setApiKey("openai", "sk-test-123456789012");
+
+      assert.strictEqual(result.valid, false);
+      assert.match(
+        result.message,
+        /API key validation failed: HTTP 401: Incorrect API key/
+      );
+      assert.strictEqual(
+        mockSettingsRepo.getApiKey("openai"),
+        "sk-test-123456789012"
+      );
+    });
+
+    it("should report failure on timeout", async () => {
+      globalThis.fetch = (async () => {
+        throw new DOMException("timed out", "TimeoutError");
+      }) as typeof fetch;
+
+      const result = await service.setApiKey("openai", "sk-test-123456789012");
+
+      assert.strictEqual(result.valid, false);
+      assert.match(result.message, /timed out/);
+    });
+
+    it("should not include the key in the failure message", async () => {
+      respond = () => new Response("{}", { status: 401 });
+      const result = await service.setApiKey("openai", "sk-test-123456789012");
+      assert.ok(!result.message.includes("sk-test-123456789012"));
     });
   });
 

@@ -3,12 +3,7 @@
 /**
  * Type representing a supported provider ID
  */
-export type SupportedProvider =
-  | "openai"
-  | "anthropic"
-  | "google"
-  | "deepseek"
-  | "openrouter";
+export type SupportedProvider = "openai" | "google" | "deepseek" | "openrouter";
 
 export type ProviderConfig = {
   name: string;

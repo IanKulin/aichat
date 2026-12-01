@@ -18,6 +18,15 @@
 - Chat branching
 0.0.11
 - User Settings
+0.1.00
+- remove vercel SDK
 
 
 
+
+Unreleased
+- Remove the Vercel AI SDK; replace with a small fetch-based client for OpenAI-compatible endpoints (no new dependencies)
+- Remove the Anthropic provider (Anthropic models remain available via OpenRouter)
+- No more automatic retries: the SDK retried 429/5xx responses twice; a failed request now fails once and the error is shown
+- Remove unused ChatService.streamMessage
+- Fix `npm test` glob so all test directories run (serially, as they share one test database)

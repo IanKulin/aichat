@@ -322,8 +322,8 @@ describe("SqliteChatRepository Branch Tests", () => {
         conversationId: conversation.id,
         role: "user",
         content: "User message",
-        provider: "anthropic",
-        model: "claude-3",
+        provider: "deepseek",
+        model: "deepseek-chat",
       });
 
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -347,11 +347,11 @@ describe("SqliteChatRepository Branch Tests", () => {
         branchedConversation.messages[0].content,
         "User message"
       );
+      assert.strictEqual(branchedConversation.messages[0].provider, "deepseek");
       assert.strictEqual(
-        branchedConversation.messages[0].provider,
-        "anthropic"
+        branchedConversation.messages[0].model,
+        "deepseek-chat"
       );
-      assert.strictEqual(branchedConversation.messages[0].model, "claude-3");
 
       assert.strictEqual(branchedConversation.messages[1].role, "assistant");
       assert.strictEqual(

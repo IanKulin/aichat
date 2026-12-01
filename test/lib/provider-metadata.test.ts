@@ -10,17 +10,15 @@ import {
   isValidProvider,
   type SupportedProvider,
 } from "../../lib/provider-metadata.ts";
+import {
+  getProviderBaseUrl,
+  getProviderApiKey,
+} from "../../lib/provider-constants.ts";
 
 describe("Provider Metadata", () => {
   describe("PROVIDER_METADATA constant", () => {
     it("should contain all expected providers", () => {
-      const expectedProviders = [
-        "openai",
-        "anthropic",
-        "google",
-        "deepseek",
-        "openrouter",
-      ];
+      const expectedProviders = ["openai", "google", "deepseek", "openrouter"];
 
       for (const provider of expectedProviders) {
         assert.ok(
@@ -53,10 +51,6 @@ describe("Provider Metadata", () => {
     it("should have correct environment variable names", () => {
       assert.strictEqual(PROVIDER_METADATA.openai.envVar, "OPENAI_API_KEY");
       assert.strictEqual(
-        PROVIDER_METADATA.anthropic.envVar,
-        "ANTHROPIC_API_KEY"
-      );
-      assert.strictEqual(
         PROVIDER_METADATA.google.envVar,
         "GOOGLE_GENERATIVE_AI_API_KEY"
       );
@@ -69,7 +63,6 @@ describe("Provider Metadata", () => {
 
     it("should have correct display names", () => {
       assert.strictEqual(PROVIDER_METADATA.openai.name, "OpenAI");
-      assert.strictEqual(PROVIDER_METADATA.anthropic.name, "Anthropic");
       assert.strictEqual(PROVIDER_METADATA.google.name, "Google");
       assert.strictEqual(PROVIDER_METADATA.deepseek.name, "DeepSeek");
       assert.strictEqual(PROVIDER_METADATA.openrouter.name, "OpenRouter");
@@ -81,8 +74,8 @@ describe("Provider Metadata", () => {
       assert.ok(Array.isArray(SUPPORTED_PROVIDERS));
     });
 
-    it("should contain exactly 5 providers", () => {
-      assert.strictEqual(SUPPORTED_PROVIDERS.length, 5);
+    it("should contain exactly 4 providers", () => {
+      assert.strictEqual(SUPPORTED_PROVIDERS.length, 4);
     });
 
     it("should match keys of PROVIDER_METADATA", () => {
@@ -95,7 +88,6 @@ describe("Provider Metadata", () => {
     it("should include all expected providers", () => {
       const expectedProviders: SupportedProvider[] = [
         "openai",
-        "anthropic",
         "google",
         "deepseek",
         "openrouter",
@@ -110,10 +102,51 @@ describe("Provider Metadata", () => {
     });
   });
 
+  describe("base URLs and API keys", () => {
+    it("should not include anthropic", () => {
+      assert.ok(
+        !SUPPORTED_PROVIDERS.includes("anthropic" as SupportedProvider)
+      );
+      assert.strictEqual(isValidProvider("anthropic"), false);
+    });
+
+    it("should return the OpenAI-compatible base URL for each provider", () => {
+      assert.strictEqual(
+        getProviderBaseUrl("openai"),
+        "https://api.openai.com/v1"
+      );
+      assert.strictEqual(
+        getProviderBaseUrl("google"),
+        "https://generativelanguage.googleapis.com/v1beta/openai"
+      );
+      assert.strictEqual(
+        getProviderBaseUrl("deepseek"),
+        "https://api.deepseek.com"
+      );
+      assert.strictEqual(
+        getProviderBaseUrl("openrouter"),
+        "https://openrouter.ai/api/v1"
+      );
+    });
+
+    it("should read the API key from the environment at call time", () => {
+      const saved = process.env.DEEPSEEK_API_KEY;
+      try {
+        process.env.DEEPSEEK_API_KEY = "key-one-1234567";
+        assert.strictEqual(getProviderApiKey("deepseek"), "key-one-1234567");
+        process.env.DEEPSEEK_API_KEY = "key-two-1234567";
+        assert.strictEqual(getProviderApiKey("deepseek"), "key-two-1234567");
+        delete process.env.DEEPSEEK_API_KEY;
+        assert.strictEqual(getProviderApiKey("deepseek"), undefined);
+      } finally {
+        if (saved !== undefined) process.env.DEEPSEEK_API_KEY = saved;
+      }
+    });
+  });
+
   describe("getProviderDisplayName()", () => {
     it("should return correct display name for each provider", () => {
       assert.strictEqual(getProviderDisplayName("openai"), "OpenAI");
-      assert.strictEqual(getProviderDisplayName("anthropic"), "Anthropic");
       assert.strictEqual(getProviderDisplayName("google"), "Google");
       assert.strictEqual(getProviderDisplayName("deepseek"), "DeepSeek");
       assert.strictEqual(getProviderDisplayName("openrouter"), "OpenRouter");
@@ -130,7 +163,6 @@ describe("Provider Metadata", () => {
   describe("getProviderEnvVar()", () => {
     it("should return correct environment variable name for each provider", () => {
       assert.strictEqual(getProviderEnvVar("openai"), "OPENAI_API_KEY");
-      assert.strictEqual(getProviderEnvVar("anthropic"), "ANTHROPIC_API_KEY");
       assert.strictEqual(
         getProviderEnvVar("google"),
         "GOOGLE_GENERATIVE_AI_API_KEY"

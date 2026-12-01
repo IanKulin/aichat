@@ -1,14 +1,10 @@
 // repositories/ProviderRepository.ts - Data access layer for provider instantiation
 
-import { openai } from "@ai-sdk/openai";
-import { anthropic } from "@ai-sdk/anthropic";
-import { google } from "@ai-sdk/google";
-import { deepseek } from "@ai-sdk/deepseek";
-import { openrouter } from "@openrouter/ai-sdk-provider";
 import {
   SUPPORTED_PROVIDERS,
   getProviderDisplayName,
   getProviderEnvVar,
+  getProviderBaseUrl,
   isValidProvider,
 } from "../lib/provider-constants.ts";
 import type {
@@ -91,8 +87,8 @@ export class DefaultProviderRepository extends ProviderRepository {
    * When a key exists in the database, it is set in process.env.
    * When a key is null/undefined in the database, it is explicitly deleted from process.env.
    *
-   * This ensures database deletions immediately affect runtime behavior and the AI SDK
-   * receives up-to-date credentials.
+   * This ensures database deletions immediately affect runtime behavior and the LLM
+   * client reads up-to-date credentials.
    *
    * @private
    */
@@ -123,19 +119,6 @@ export class DefaultProviderRepository extends ProviderRepository {
       );
     }
 
-    switch (provider) {
-      case "openai":
-        return openai(model);
-      case "anthropic":
-        return anthropic(model);
-      case "google":
-        return google(model);
-      case "deepseek":
-        return deepseek(model);
-      case "openrouter":
-        return openrouter(model);
-      default:
-        throw new Error(`Unknown provider: ${provider}`);
-    }
+    return { provider, model, baseUrl: getProviderBaseUrl(provider) };
   }
 }

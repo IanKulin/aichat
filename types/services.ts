@@ -12,6 +12,7 @@ import type {
   ConversationWithMessages,
   CreateConversationData,
   SaveMessageData,
+  ProviderInstance,
 } from "./repositories.ts";
 
 // ============================================================================
@@ -32,11 +33,6 @@ export abstract class ChatService {
     provider?: string,
     model?: string
   ): Promise<ChatResponse>;
-  abstract streamMessage(
-    messages: ChatMessage[],
-    provider?: string,
-    model?: string
-  ): Promise<unknown>;
 }
 
 // ============================================================================
@@ -60,7 +56,7 @@ export abstract class ProviderService {
   abstract getProviderModel(
     provider: SupportedProvider,
     model?: string
-  ): unknown;
+  ): ProviderInstance;
   abstract validateApiKey(provider: SupportedProvider): ApiKeyValidation;
   abstract validateAllProviders(): Record<SupportedProvider, ApiKeyValidation>;
 }

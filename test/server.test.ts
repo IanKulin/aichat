@@ -8,7 +8,7 @@ const mockValidateAllProviders = () => {
   return {
     openai: true,
     google: false,
-    anthropic: true,
+    openrouter: true,
     deepseek: false,
   };
 };
@@ -51,7 +51,7 @@ describe("Server API Tests", () => {
       }
 
       // Validate provider
-      const validProviders = ["openai", "google", "anthropic", "deepseek"];
+      const validProviders = ["openai", "google", "openrouter", "deepseek"];
       if (provider && !validProviders.includes(provider)) {
         return res.status(400).json({ error: "Invalid provider" });
       }
@@ -82,7 +82,7 @@ describe("Server API Tests", () => {
       assert.ok(response.body.apiKeys);
       assert.strictEqual(typeof response.body.apiKeys.openai, "boolean");
       assert.strictEqual(typeof response.body.apiKeys.google, "boolean");
-      assert.strictEqual(typeof response.body.apiKeys.anthropic, "boolean");
+      assert.strictEqual(typeof response.body.apiKeys.openrouter, "boolean");
       assert.strictEqual(typeof response.body.apiKeys.deepseek, "boolean");
     });
 
@@ -214,7 +214,7 @@ describe("Server API Tests", () => {
           { role: "assistant", content: "Hi there!" },
           { role: "user", content: "How are you?" },
         ],
-        provider: "anthropic",
+        provider: "deepseek",
       };
 
       const response = await request(app)
@@ -223,7 +223,7 @@ describe("Server API Tests", () => {
         .expect(200);
 
       assert.strictEqual(response.body.messageCount, 3);
-      assert.strictEqual(response.body.provider, "anthropic");
+      assert.strictEqual(response.body.provider, "deepseek");
     });
   });
 

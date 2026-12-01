@@ -4,7 +4,9 @@ import { logger } from "../lib/logger.ts";
 import {
   SUPPORTED_PROVIDERS,
   getProviderDisplayName,
+  getProviderApiKey,
 } from "../lib/provider-constants.ts";
+import { createChatCompletion } from "../lib/llm-client.ts";
 import type { ISettingsRepository } from "../types/repositories.ts";
 import type { ProviderRepository } from "../types/repositories.ts";
 import type { ConfigService } from "../types/services.ts";
@@ -112,17 +114,18 @@ export class DefaultSettingsService extends SettingsService {
 
     try {
       // Make a minimal test call to verify key works
-
       const providerInstance = this.providerRepository.getProvider(
         provider,
         testModel
       );
 
-      // Make a minimal test call (using AI SDK's generateText)
-      const { generateText } = await import("ai");
-      await generateText({
-        model: providerInstance,
-        prompt: "test",
+      await createChatCompletion({
+        provider,
+        baseUrl: providerInstance.baseUrl,
+        apiKey: getProviderApiKey(provider) ?? "",
+        model: providerInstance.model,
+        messages: [{ role: "user", content: "test" }],
+        maxTokens: 16,
       });
 
       return {

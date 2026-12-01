@@ -61,7 +61,6 @@ describe("SettingsRepository Tests", () => {
       repository.setApiKey("openai", "sk-test-123");
 
       assert.strictEqual(repository.getApiKey("openai"), "sk-test-123");
-      assert.strictEqual(repository.getApiKey("anthropic"), null);
       assert.strictEqual(repository.getApiKey("google"), null);
       assert.strictEqual(repository.getApiKey("deepseek"), null);
       assert.strictEqual(repository.getApiKey("openrouter"), null);
@@ -86,11 +85,11 @@ describe("SettingsRepository Tests", () => {
 
     it("should store API keys for different providers independently", () => {
       repository.setApiKey("openai", "sk-openai-123");
-      repository.setApiKey("anthropic", "sk-ant-456");
+      repository.setApiKey("deepseek", "deepseek-456");
       repository.setApiKey("google", "google-789");
 
       assert.strictEqual(repository.getApiKey("openai"), "sk-openai-123");
-      assert.strictEqual(repository.getApiKey("anthropic"), "sk-ant-456");
+      assert.strictEqual(repository.getApiKey("deepseek"), "deepseek-456");
       assert.strictEqual(repository.getApiKey("google"), "google-789");
     });
 
@@ -125,7 +124,6 @@ describe("SettingsRepository Tests", () => {
         result,
         {
           openai: null,
-          anthropic: null,
           google: null,
           deepseek: null,
           openrouter: null,
@@ -136,7 +134,7 @@ describe("SettingsRepository Tests", () => {
 
     it("should return all provider keys with mixed configured and unconfigured", () => {
       repository.setApiKey("openai", "sk-openai-123");
-      repository.setApiKey("anthropic", "sk-ant-456");
+      repository.setApiKey("deepseek", "deepseek-456");
 
       const result = repository.getAllApiKeys();
 
@@ -144,9 +142,8 @@ describe("SettingsRepository Tests", () => {
         result,
         {
           openai: "sk-openai-123",
-          anthropic: "sk-ant-456",
           google: null,
-          deepseek: null,
+          deepseek: "deepseek-456",
           openrouter: null,
         },
         "Should return all providers with configured and null values"
@@ -155,7 +152,6 @@ describe("SettingsRepository Tests", () => {
 
     it("should return all provider keys when all are configured", () => {
       repository.setApiKey("openai", "sk-openai-123");
-      repository.setApiKey("anthropic", "sk-ant-456");
       repository.setApiKey("google", "google-789");
       repository.setApiKey("deepseek", "deepseek-abc");
       repository.setApiKey("openrouter", "openrouter-xyz");
@@ -166,7 +162,6 @@ describe("SettingsRepository Tests", () => {
         result,
         {
           openai: "sk-openai-123",
-          anthropic: "sk-ant-456",
           google: "google-789",
           deepseek: "deepseek-abc",
           openrouter: "openrouter-xyz",
@@ -189,13 +184,13 @@ describe("SettingsRepository Tests", () => {
 
     it("should only delete the specified provider key", () => {
       repository.setApiKey("openai", "sk-openai-123");
-      repository.setApiKey("anthropic", "sk-ant-456");
+      repository.setApiKey("deepseek", "deepseek-456");
       repository.setApiKey("google", "google-789");
 
       repository.deleteApiKey("openai");
 
       assert.strictEqual(repository.getApiKey("openai"), null);
-      assert.strictEqual(repository.getApiKey("anthropic"), "sk-ant-456");
+      assert.strictEqual(repository.getApiKey("deepseek"), "deepseek-456");
       assert.strictEqual(repository.getApiKey("google"), "google-789");
     });
 
@@ -249,10 +244,9 @@ describe("SettingsRepository Tests", () => {
       const result = repository.getAllApiKeys();
 
       assert.strictEqual(result.openai, "key-0");
-      assert.strictEqual(result.anthropic, "key-1");
-      assert.strictEqual(result.google, "key-2");
-      assert.strictEqual(result.deepseek, "key-3");
-      assert.strictEqual(result.openrouter, "key-4");
+      assert.strictEqual(result.google, "key-1");
+      assert.strictEqual(result.deepseek, "key-2");
+      assert.strictEqual(result.openrouter, "key-3");
     });
   });
 });

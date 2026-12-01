@@ -20,25 +20,18 @@ describe("ChatController Tests", () => {
         finishReason: "stop",
         usage: { inputTokens: 10, outputTokens: 20 },
       }),
-      streamMessage: async (_messages, _provider, _model) => ({
-        textStream: async function* () {
-          yield "Mock";
-          yield " stream";
-        },
-        finishReason: "stop",
-      }),
     } as ChatService;
 
     mockProviderService = {
       validateProvider: (provider: string) =>
-        provider === "openai" || provider === "anthropic",
-      getAvailableProviders: () => ["openai", "anthropic"],
+        provider === "openai" || provider === "deepseek",
+      getAvailableProviders: () => ["openai", "deepseek"],
       getProviderInfo: () => [
         { id: "openai", name: "OpenAI", models: ["gpt-4o-mini"] },
         {
-          id: "anthropic",
-          name: "Anthropic",
-          models: ["claude-3-5-haiku-20241022"],
+          id: "deepseek",
+          name: "DeepSeek",
+          models: ["deepseek-chat"],
         },
       ],
       validateApiKey: (provider) => ({

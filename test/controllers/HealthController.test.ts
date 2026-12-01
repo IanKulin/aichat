@@ -1,8 +1,13 @@
 import { test, describe } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert";
 import { DefaultHealthController } from "../../controllers/HealthController.ts";
 import { container } from "../../lib/container.ts";
 import type { ProviderService } from "../../services/ProviderService.ts";
+
+const packageVersion = JSON.parse(
+  readFileSync(new URL("../../package.json", import.meta.url), "utf-8")
+).version;
 
 describe("HealthController Tests", () => {
   let healthController: DefaultHealthController;
@@ -13,10 +18,6 @@ describe("HealthController Tests", () => {
     mockProviderService = {
       validateAllProviders: () => ({
         openai: { valid: true, message: "OpenAI API key configured" },
-        anthropic: {
-          valid: false,
-          message: "Anthropic API key not configured",
-        },
         google: { valid: true, message: "Google API key configured" },
         deepseek: { valid: false, message: "DeepSeek API key not configured" },
         openrouter: {
@@ -52,25 +53,23 @@ describe("HealthController Tests", () => {
           assert.ok(data.timestamp);
           assert.ok(data.providers);
           assert.ok(data.available_providers);
-          assert.strictEqual(data.version, "1.0.0");
+          assert.strictEqual(data.version, packageVersion);
 
           // Check that all providers are included
           assert.ok("openai" in data.providers);
-          assert.ok("anthropic" in data.providers);
           assert.ok("google" in data.providers);
           assert.ok("deepseek" in data.providers);
           assert.ok("openrouter" in data.providers);
 
           // Check validation results
           assert.strictEqual(data.providers.openai.valid, true);
-          assert.strictEqual(data.providers.anthropic.valid, false);
           assert.strictEqual(data.providers.google.valid, true);
           assert.strictEqual(data.providers.deepseek.valid, false);
           assert.strictEqual(data.providers.openrouter.valid, false);
 
           // Check that messages are included
           assert.ok(data.providers.openai.message);
-          assert.ok(data.providers.anthropic.message);
+          assert.ok(data.providers.deepseek.message);
 
           // Check available providers
           assert.ok(Array.isArray(data.available_providers));
@@ -91,10 +90,6 @@ describe("HealthController Tests", () => {
       // Override mock to return all invalid
       mockProviderService.validateAllProviders = () => ({
         openai: { valid: false, message: "OpenAI API key not configured" },
-        anthropic: {
-          valid: false,
-          message: "Anthropic API key not configured",
-        },
         google: { valid: false, message: "Google API key not configured" },
         deepseek: { valid: false, message: "DeepSeek API key not configured" },
         openrouter: {

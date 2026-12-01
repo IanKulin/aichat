@@ -1,33 +1,45 @@
-import { test, describe } from "node:test";
+import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
 import { DefaultChatService } from "../../services/ChatService.ts";
 import { container } from "../../lib/container.ts";
+
+const originalFetch = globalThis.fetch;
 
 describe("ChatService Tests", () => {
   let chatService: DefaultChatService;
   let mockProviderService: any;
   let mockConfigService: any;
+  let fetchCalls: Array<{ url: string; init: RequestInit }>;
+  let fetchImpl: () => Response | Promise<Response>;
 
-  const setupService = () => {
-    // Create mock ProviderService
+  const okBody = (content: string) =>
+    new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
+      status: 200,
+    });
+
+  const errBody = (status: number, message: string) =>
+    new Response(JSON.stringify({ error: { message } }), { status });
+
+  beforeEach(() => {
+    process.env.DEEPSEEK_API_KEY = "sk-deepseek-test-key";
+    fetchCalls = [];
+    fetchImpl = () => okBody("ok");
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      fetchCalls.push({ url, init });
+      return fetchImpl();
+    }) as typeof fetch;
+
     mockProviderService = {
-      getProviderModel: (provider: string, model: string) => {
-        // Mock model objects for different providers
-        const models = {
-          "openai-gpt-4o-mini": { modelId: "gpt-4o-mini" },
-          "anthropic-claude-3-5-haiku-20241022": {
-            modelId: "claude-3-5-haiku-20241022",
-          },
-          "google-gemini-2.5-flash-lite": { modelId: "gemini-2.5-flash-lite" },
-        };
-        return models[`${provider}-${model}`] || { modelId: model };
-      },
-      getAvailableProviders: () => ["openai", "anthropic", "google"],
+      getProviderModel: (provider: string, model: string) => ({
+        provider,
+        model,
+        baseUrl: `https://${provider}.example.test/v1`,
+      }),
+      getAvailableProviders: () => ["openai", "deepseek", "openrouter"],
       validateProvider: (provider: string) =>
-        ["openai", "anthropic", "google"].includes(provider),
+        ["openai", "deepseek", "openrouter"].includes(provider),
     };
 
-    // Create mock ConfigService
     mockConfigService = {
       getProviderConfig: (_provider: string) => ({
         name: "Mock Provider",
@@ -36,191 +48,195 @@ describe("ChatService Tests", () => {
       }),
     };
 
-    // Create service with mocked dependencies
     chatService = new DefaultChatService(
       mockProviderService,
       mockConfigService
     );
-  };
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    delete process.env.DEEPSEEK_API_KEY;
+  });
+
+  const messages = [{ role: "user" as const, content: "Hello" }];
 
   describe("processMessage() method", () => {
-    test("should process message with OpenAI provider", async () => {
-      setupService();
+    test("should call the provider endpoint and return rendered HTML", async () => {
+      fetchImpl = () => okBody("**bold** text");
 
-      const messages = [
-        { role: "user" as const, content: "Hello, how are you?" },
-      ];
+      const result = await chatService.processMessage(
+        messages,
+        "deepseek",
+        "deepseek-chat"
+      );
 
-      // Mock the generateText function
-      const _originalGenerateText = (await import("ai")).generateText;
-      const _mockGenerateText = async ({
-        model: _model,
-        messages: _msgs,
-      }: any) => ({
-        text: "Hello! I am doing well, thank you for asking.",
-        finishReason: "stop",
-        usage: { inputTokens: 10, outputTokens: 15 },
-      });
+      assert.strictEqual(fetchCalls.length, 1);
+      assert.strictEqual(
+        fetchCalls[0].url,
+        "https://deepseek.example.test/v1/chat/completions"
+      );
+      const headers = fetchCalls[0].init.headers as Record<string, string>;
+      assert.strictEqual(headers.Authorization, "Bearer sk-deepseek-test-key");
+      const body = JSON.parse(fetchCalls[0].init.body as string);
+      assert.strictEqual(body.model, "deepseek-chat");
+      assert.strictEqual(body.max_tokens, 1000);
+      assert.deepStrictEqual(body.messages, messages);
 
-      // Override the import temporarily (this is a simplified approach)
+      assert.match(result.response, /<strong>bold<\/strong>/);
+      assert.strictEqual(result.provider, "deepseek");
+      assert.strictEqual(result.providerName, "Mock Provider");
+      assert.strictEqual(result.model, "deepseek-chat");
+      assert.ok(result.timestamp);
+    });
+
+    test("should highlight fenced code blocks", async () => {
+      fetchImpl = () => okBody("```js\nconst a = 1;\n```");
+      const result = await chatService.processMessage(
+        messages,
+        "deepseek",
+        "deepseek-chat"
+      );
+      assert.match(result.response, /class="hljs language-js"/);
+    });
+
+    test("should default to the first available provider", async () => {
+      mockProviderService.getAvailableProviders = () => ["openrouter"];
+      mockProviderService.validateProvider = () => true;
+      process.env.OPENROUTER_API_KEY = "sk-or-test-key-123";
       try {
-        const result = await chatService.processMessage(
-          messages,
-          "openai",
-          "gpt-4o-mini"
-        );
-
-        // Note: This test is limited because we can't easily mock the 'ai' package imports
-        // In a real scenario, we'd inject the AI client as a dependency
-        assert.ok(result);
-        // The actual implementation will call the real AI service
-        // For this test, we're just verifying the method doesn't throw
-      } catch (error) {
-        // This is expected since we don't have real API keys in tests
-        assert.ok(error instanceof Error);
+        const result = await chatService.processMessage(messages);
+        assert.strictEqual(result.provider, "openrouter");
+        assert.strictEqual(result.model, "mock-model");
+      } finally {
+        delete process.env.OPENROUTER_API_KEY;
       }
     });
 
     test("should handle invalid provider", async () => {
-      setupService();
-
-      const messages = [{ role: "user" as const, content: "Hello" }];
-
-      try {
-        await chatService.processMessage(
-          messages,
-          "invalid-provider" as any,
-          "some-model"
-        );
-        assert.fail("Should have thrown an error for invalid provider");
-      } catch (error) {
-        assert.ok(error instanceof Error);
-      }
+      await assert.rejects(
+        chatService.processMessage(messages, "invalid-provider", "m"),
+        /not available/
+      );
+      assert.strictEqual(fetchCalls.length, 0);
     });
 
     test("should use correct model for provider", async () => {
-      setupService();
-
-      const messages = [{ role: "user" as const, content: "Test message" }];
-
-      // Test that the service calls getProviderModel with correct parameters
-      let getProviderModelCalled = false;
       let calledProvider = "";
       let calledModel = "";
-
-      mockProviderService.getProviderModel = (
-        _provider: string,
-        _model: string
-      ) => {
-        getProviderModelCalled = true;
-        calledProvider = provider;
-        calledModel = model;
-        throw new Error("Test error to verify call"); // Throw to stop execution
-      };
-
-      // Make sure the provider is available
-      mockProviderService.getAvailableProviders = () => ["anthropic"];
-
-      try {
-        await chatService.processMessage(
-          messages,
-          "anthropic",
-          "claude-3-5-haiku-20241022"
-        );
-      } catch {
-        // Verify the service was called with correct parameters
-        assert.ok(getProviderModelCalled);
-        assert.strictEqual(calledProvider, "anthropic");
-        assert.strictEqual(calledModel, "claude-3-5-haiku-20241022");
-      }
-    });
-
-    test("should handle empty messages array", async () => {
-      setupService();
-
-      const messages: any[] = [];
-
-      try {
-        await chatService.processMessage(messages, "openai", "gpt-4o-mini");
-        assert.fail("Should have thrown an error for empty messages");
-      } catch (error) {
-        // This should fail due to empty messages
-        assert.ok(error instanceof Error);
-      }
-    });
-
-    test("should handle different message types", async () => {
-      setupService();
-
-      const messages = [
-        { role: "system" as const, content: "You are a helpful assistant" },
-        { role: "user" as const, content: "What is 2+2?" },
-        { role: "assistant" as const, content: "2+2 equals 4." },
-        { role: "user" as const, content: "Thank you!" },
-      ];
-
-      try {
-        await chatService.processMessage(messages, "openai", "gpt-4o-mini");
-        // If we get here without error, the message format was accepted
-      } catch (error) {
-        // Expected due to lack of real API key, but verify it's not a message format error
-        assert.ok(error instanceof Error);
-        // If it was a format error, it would mention validation or format
-        assert.ok(!error.message.toLowerCase().includes("format"));
-        assert.ok(!error.message.toLowerCase().includes("validation"));
-      }
-    });
-  });
-
-  describe("streamMessage() method", () => {
-    test("should attempt to stream message with OpenAI provider", async () => {
-      setupService();
-
-      const messages = [
-        { role: "user" as const, content: "Hello, stream me a response!" },
-      ];
-
-      try {
-        const result = await chatService.streamMessage(
-          messages,
-          "openai",
-          "gpt-4o-mini"
-        );
-        // If we get a result, verify it has streaming properties
-        assert.ok(result);
-        assert.ok("textStream" in result || "stream" in result);
-      } catch (error) {
-        // Expected due to lack of real API key
-        assert.ok(error instanceof Error);
-      }
-    });
-
-    test("should call getProviderModel for streaming", async () => {
-      setupService();
-
-      const messages = [{ role: "user" as const, content: "Stream test" }];
-
-      let getProviderModelCalled = false;
-      mockProviderService.getProviderModel = (
-        _provider: string,
-        _model: string
-      ) => {
-        getProviderModelCalled = true;
+      mockProviderService.getProviderModel = (p: string, m: string) => {
+        calledProvider = p;
+        calledModel = m;
         throw new Error("Test error to verify call");
       };
 
-      // Make sure the provider is available
-      mockProviderService.getAvailableProviders = () => ["google"];
+      await assert.rejects(
+        chatService.processMessage(messages, "openrouter", "some/model"),
+        /Test error to verify call/
+      );
+      assert.strictEqual(calledProvider, "openrouter");
+      assert.strictEqual(calledModel, "some/model");
+    });
 
-      try {
-        await chatService.streamMessage(
-          messages,
-          "google",
-          "gemini-2.5-flash-lite"
+    test("should pass getProviderModel errors through unwrapped", async () => {
+      mockProviderService.getProviderModel = () => {
+        throw new Error("Model x not supported by Mock Provider.");
+      };
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "x"),
+        (err: Error) => {
+          assert.strictEqual(
+            err.message,
+            "Model x not supported by Mock Provider."
+          );
+          return true;
+        }
+      );
+      assert.strictEqual(fetchCalls.length, 0);
+    });
+
+    test("should send all message roles as-is", async () => {
+      const all = [
+        { role: "system" as const, content: "You are helpful" },
+        { role: "user" as const, content: "What is 2+2?" },
+        { role: "assistant" as const, content: "4." },
+        { role: "user" as const, content: "Thanks" },
+      ];
+      await chatService.processMessage(all, "deepseek", "deepseek-chat");
+      const body = JSON.parse(fetchCalls[0].init.body as string);
+      assert.deepStrictEqual(body.messages, all);
+    });
+  });
+
+  describe("error mapping (status based)", () => {
+    for (const status of [401, 403]) {
+      test(`status ${status} is an API key issue`, async () => {
+        fetchImpl = () => errBody(status, "denied");
+        await assert.rejects(
+          chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+          (err: Error) => {
+            assert.strictEqual(
+              err.message,
+              `Mock Provider API key issue: HTTP ${status}: denied`
+            );
+            return true;
+          }
         );
-      } catch {
-        assert.ok(getProviderModelCalled);
-      }
+      });
+    }
+
+    test("status 404 is a model error", async () => {
+      fetchImpl = () => errBody(404, "no such thing");
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+        /^Error: Model error for Mock Provider: HTTP 404: no such thing$/
+      );
+    });
+
+    test("status 429 is a generic API error", async () => {
+      fetchImpl = () => errBody(429, "slow down");
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+        /^Error: Mock Provider API error: HTTP 429: slow down$/
+      );
+    });
+
+    test("a 429 mentioning 'model' is not labelled a model error", async () => {
+      fetchImpl = () => errBody(429, "Rate limit reached per model");
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+        (err: Error) => {
+          assert.ok(err.message.startsWith("Mock Provider API error:"));
+          assert.ok(!err.message.startsWith("Model error"));
+          return true;
+        }
+      );
+    });
+
+    test("a 401 mentioning 'model' is still an API key issue", async () => {
+      fetchImpl = () => errBody(401, "key not allowed for this model");
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+        /API key issue/
+      );
+    });
+
+    test("timeout is a generic API error", async () => {
+      fetchImpl = () => {
+        throw new DOMException("timed out", "TimeoutError");
+      };
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+        /^Error: Mock Provider API error: Request timed out after 60s$/
+      );
+    });
+
+    test("empty reply is a generic API error", async () => {
+      fetchImpl = () => okBody("");
+      await assert.rejects(
+        chatService.processMessage(messages, "deepseek", "deepseek-chat"),
+        /Mock Provider API error: .*empty response/
+      );
     });
   });
 
@@ -231,7 +247,7 @@ describe("ChatService Tests", () => {
 
       assert.ok(service);
       assert.ok(typeof service.processMessage === "function");
-      assert.ok(typeof service.streamMessage === "function");
+      assert.strictEqual((service as any).streamMessage, undefined);
 
       // Verify conversation methods are removed (moved to ConversationService)
       assert.strictEqual((service as any).createConversation, undefined);

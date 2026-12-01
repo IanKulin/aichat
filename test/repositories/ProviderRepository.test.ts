@@ -12,7 +12,6 @@ describe("ProviderRepository Tests", () => {
   const createMockSettingsRepository = (): ISettingsRepository => {
     const apiKeys: Record<string, string | null> = {
       openai: null,
-      anthropic: null,
       google: null,
       deepseek: null,
       openrouter: null,
@@ -25,7 +24,6 @@ describe("ProviderRepository Tests", () => {
       },
       getAllApiKeys: () => ({
         openai: apiKeys.openai,
-        anthropic: apiKeys.anthropic,
         google: apiKeys.google,
         deepseek: apiKeys.deepseek,
         openrouter: apiKeys.openrouter,
@@ -76,23 +74,6 @@ describe("ProviderRepository Tests", () => {
       result = providerRepository.validateApiKey("openai");
       assert.strictEqual(result.valid, false);
       assert.strictEqual(result.message, "OpenAI API key not configured");
-    });
-
-    test("should validate Anthropic API key", () => {
-      setupRepository();
-
-      // Test with valid API key
-      process.env.ANTHROPIC_API_KEY = "sk-ant-1234567890abcdef";
-      const result = providerRepository.validateApiKey("anthropic");
-
-      assert.strictEqual(typeof result, "object");
-      if (
-        process.env.ANTHROPIC_API_KEY &&
-        process.env.ANTHROPIC_API_KEY.length >= 10
-      ) {
-        assert.strictEqual(result.valid, true);
-        assert.strictEqual(result.message, "Anthropic API key configured");
-      }
     });
 
     test("should validate Google API key", () => {
@@ -151,7 +132,7 @@ describe("ProviderRepository Tests", () => {
 
       const result = providerRepository.validateApiKey("unknown" as any);
       assert.strictEqual(result.valid, false);
-      assert.ok(result.message.includes("not configured"));
+      assert.ok(result.message.includes("Unknown provider"));
     });
   });
 
@@ -192,81 +173,58 @@ describe("ProviderRepository Tests", () => {
   });
 
   describe("getProvider() method", () => {
-    test("should return provider instance for OpenAI", () => {
+    const cases: Array<[string, string, string, string]> = [
+      ["openai", "gpt-4o-mini", "OPENAI_API_KEY", "https://api.openai.com/v1"],
+      [
+        "google",
+        "gemini-2.5-flash-lite",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+      ],
+      [
+        "deepseek",
+        "deepseek-chat",
+        "DEEPSEEK_API_KEY",
+        "https://api.deepseek.com",
+      ],
+      [
+        "openrouter",
+        "openai/gpt-4o-mini",
+        "OPENROUTER_API_KEY",
+        "https://openrouter.ai/api/v1",
+      ],
+    ];
+
+    for (const [providerId, model, envVar, baseUrl] of cases) {
+      test(`should return a descriptor for ${providerId}`, () => {
+        setupRepository();
+        const saved = process.env[envVar];
+        process.env[envVar] = "test-api-key-1234567890";
+        try {
+          const instance = providerRepository.getProvider(
+            providerId as SupportedProvider,
+            model
+          );
+          assert.deepStrictEqual(instance, {
+            provider: providerId,
+            model,
+            baseUrl,
+          });
+          assert.ok(!("apiKey" in instance));
+        } finally {
+          if (saved === undefined) delete process.env[envVar];
+          else process.env[envVar] = saved;
+        }
+      });
+    }
+
+    test("should throw when the API key is missing", () => {
       setupRepository();
-
-      // This test might fail without actual API key, but we test the structure
-      try {
-        const provider = providerRepository.getProvider(
-          "openai",
-          "gpt-4o-mini"
-        );
-        assert.ok(provider);
-        // Provider should have some structure - exact structure depends on implementation
-      } catch (error) {
-        // Expected if no API key is configured
-        assert.ok(error instanceof Error);
-      }
-    });
-
-    test("should return provider instance for Anthropic", () => {
-      setupRepository();
-
-      try {
-        const provider = providerRepository.getProvider(
-          "anthropic",
-          "claude-3-5-haiku-20241022"
-        );
-        assert.ok(provider);
-      } catch (error) {
-        // Expected if no API key is configured
-        assert.ok(error instanceof Error);
-      }
-    });
-
-    test("should return provider instance for Google", () => {
-      setupRepository();
-
-      try {
-        const provider = providerRepository.getProvider(
-          "google",
-          "gemini-2.5-flash-lite"
-        );
-        assert.ok(provider);
-      } catch (error) {
-        // Expected if no API key is configured
-        assert.ok(error instanceof Error);
-      }
-    });
-
-    test("should return provider instance for DeepSeek", () => {
-      setupRepository();
-
-      try {
-        const provider = providerRepository.getProvider(
-          "deepseek",
-          "deepseek-chat"
-        );
-        assert.ok(provider);
-      } catch (error) {
-        // Expected if no API key is configured
-        assert.ok(error instanceof Error);
-      }
-    });
-
-    test("should return provider instance for OpenRouter", () => {
-      setupRepository();
-
-      try {
-        const provider = providerRepository.getProvider(
-          "openrouter",
-          "openrouter/auto"
-        );
-        assert.ok(provider);
-      } catch (error) {
-        // Expected if no API key is configured
-        assert.ok(error instanceof Error);
-      }
+      delete process.env.OPENAI_API_KEY;
+      assert.throws(
+        () => providerRepository.getProvider("openai", "gpt-4o-mini"),
+        /not configured/
+      );
     });
 
     test("should handle unsupported providers", () => {
@@ -364,14 +322,11 @@ describe("ProviderRepository Tests", () => {
       // Set up mock with API keys
       mockSettingsRepository = createMockSettingsRepository();
       mockSettingsRepository.setApiKey("openai", "sk-test-openai-key-123456");
-      mockSettingsRepository.setApiKey(
-        "anthropic",
-        "sk-ant-test-anthropic-key"
-      );
+      mockSettingsRepository.setApiKey("deepseek", "sk-ds-test-deepseek-key");
 
       // Clear environment variables first
       delete process.env.OPENAI_API_KEY;
-      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.DEEPSEEK_API_KEY;
 
       // Create repository - should sync keys to environment in constructor
       providerRepository = new DefaultProviderRepository(
@@ -384,8 +339,8 @@ describe("ProviderRepository Tests", () => {
         "sk-test-openai-key-123456"
       );
       assert.strictEqual(
-        process.env.ANTHROPIC_API_KEY,
-        "sk-ant-test-anthropic-key"
+        process.env.DEEPSEEK_API_KEY,
+        "sk-ds-test-deepseek-key"
       );
     });
 
@@ -415,14 +370,12 @@ describe("ProviderRepository Tests", () => {
       // Set up mock with all providers
       mockSettingsRepository = createMockSettingsRepository();
       mockSettingsRepository.setApiKey("openai", "sk-openai-123");
-      mockSettingsRepository.setApiKey("anthropic", "sk-ant-123");
       mockSettingsRepository.setApiKey("google", "google-123");
       mockSettingsRepository.setApiKey("deepseek", "deepseek-123");
       mockSettingsRepository.setApiKey("openrouter", "sk-or-123");
 
       // Clear all environment variables
       delete process.env.OPENAI_API_KEY;
-      delete process.env.ANTHROPIC_API_KEY;
       delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
       delete process.env.DEEPSEEK_API_KEY;
       delete process.env.OPENROUTER_API_KEY;
@@ -434,7 +387,6 @@ describe("ProviderRepository Tests", () => {
 
       // Verify all keys were loaded
       assert.strictEqual(process.env.OPENAI_API_KEY, "sk-openai-123");
-      assert.strictEqual(process.env.ANTHROPIC_API_KEY, "sk-ant-123");
       assert.strictEqual(
         process.env.GOOGLE_GENERATIVE_AI_API_KEY,
         "google-123"
@@ -460,7 +412,7 @@ describe("ProviderRepository Tests", () => {
     test("should delete all environment variables when database is empty", () => {
       // Set up environment with multiple keys
       process.env.OPENAI_API_KEY = "sk-openai-old";
-      process.env.ANTHROPIC_API_KEY = "sk-ant-old";
+      process.env.DEEPSEEK_API_KEY = "sk-ds-old";
       process.env.GOOGLE_GENERATIVE_AI_API_KEY = "google-old";
       process.env.DEEPSEEK_API_KEY = "deepseek-old";
       process.env.OPENROUTER_API_KEY = "sk-or-old";
@@ -473,7 +425,7 @@ describe("ProviderRepository Tests", () => {
 
       // Verify all keys were deleted from environment
       assert.strictEqual(process.env.OPENAI_API_KEY, undefined);
-      assert.strictEqual(process.env.ANTHROPIC_API_KEY, undefined);
+      assert.strictEqual(process.env.DEEPSEEK_API_KEY, undefined);
       assert.strictEqual(process.env.GOOGLE_GENERATIVE_AI_API_KEY, undefined);
       assert.strictEqual(process.env.DEEPSEEK_API_KEY, undefined);
       assert.strictEqual(process.env.OPENROUTER_API_KEY, undefined);
@@ -533,11 +485,11 @@ describe("ProviderRepository Tests", () => {
 
       // Set initial keys
       process.env.OPENAI_API_KEY = "sk-old-openai";
-      process.env.ANTHROPIC_API_KEY = "sk-ant-old";
+      process.env.DEEPSEEK_API_KEY = "sk-ds-old";
 
       // Update multiple keys in database
       mockSettingsRepository.setApiKey("openai", "sk-new-openai");
-      mockSettingsRepository.setApiKey("anthropic", "sk-ant-new");
+      mockSettingsRepository.setApiKey("deepseek", "sk-ds-new");
       mockSettingsRepository.setApiKey("google", "new-google-key");
 
       // Reload all keys
@@ -545,7 +497,7 @@ describe("ProviderRepository Tests", () => {
 
       // Verify all keys were updated
       assert.strictEqual(process.env.OPENAI_API_KEY, "sk-new-openai");
-      assert.strictEqual(process.env.ANTHROPIC_API_KEY, "sk-ant-new");
+      assert.strictEqual(process.env.DEEPSEEK_API_KEY, "sk-ds-new");
       assert.strictEqual(
         process.env.GOOGLE_GENERATIVE_AI_API_KEY,
         "new-google-key"
@@ -577,15 +529,14 @@ describe("ProviderRepository Tests", () => {
 
       // Set up multiple keys
       mockSettingsRepository.setApiKey("openai", "sk-openai-123");
-      mockSettingsRepository.setApiKey("anthropic", "sk-ant-123");
       mockSettingsRepository.setApiKey("google", "google-123");
       process.env.OPENAI_API_KEY = "sk-openai-123";
-      process.env.ANTHROPIC_API_KEY = "sk-ant-123";
+      process.env.DEEPSEEK_API_KEY = "sk-ds-123";
       process.env.GOOGLE_GENERATIVE_AI_API_KEY = "google-123";
 
       // Delete all keys from database
       mockSettingsRepository.deleteApiKey("openai");
-      mockSettingsRepository.deleteApiKey("anthropic");
+      mockSettingsRepository.deleteApiKey("deepseek");
       mockSettingsRepository.deleteApiKey("google");
 
       // Reload keys
@@ -593,7 +544,7 @@ describe("ProviderRepository Tests", () => {
 
       // Verify all environment variables were deleted
       assert.strictEqual(process.env.OPENAI_API_KEY, undefined);
-      assert.strictEqual(process.env.ANTHROPIC_API_KEY, undefined);
+      assert.strictEqual(process.env.DEEPSEEK_API_KEY, undefined);
       assert.strictEqual(process.env.GOOGLE_GENERATIVE_AI_API_KEY, undefined);
     });
 
@@ -602,9 +553,9 @@ describe("ProviderRepository Tests", () => {
 
       // Set up multiple keys
       mockSettingsRepository.setApiKey("openai", "sk-openai-123");
-      mockSettingsRepository.setApiKey("anthropic", "sk-ant-123");
+      mockSettingsRepository.setApiKey("deepseek", "sk-ds-123");
       process.env.OPENAI_API_KEY = "sk-openai-123";
-      process.env.ANTHROPIC_API_KEY = "sk-ant-123";
+      process.env.DEEPSEEK_API_KEY = "sk-ds-123";
 
       // Delete only OpenAI key
       mockSettingsRepository.deleteApiKey("openai");
@@ -612,9 +563,9 @@ describe("ProviderRepository Tests", () => {
       // Reload keys
       providerRepository.reloadApiKeys();
 
-      // Verify OpenAI was deleted but Anthropic remains
+      // Verify OpenAI was deleted but DeepSeek remains
       assert.strictEqual(process.env.OPENAI_API_KEY, undefined);
-      assert.strictEqual(process.env.ANTHROPIC_API_KEY, "sk-ant-123");
+      assert.strictEqual(process.env.DEEPSEEK_API_KEY, "sk-ds-123");
     });
   });
 

@@ -54,7 +54,6 @@ class SettingsUI {
     // Hardcoded provider names - these never change
     this.providerNames = {
       openai: "OpenAI",
-      anthropic: "Anthropic",
       google: "Google",
       deepseek: "DeepSeek",
       openrouter: "OpenRouter",

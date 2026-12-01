@@ -9,22 +9,22 @@ export const PROVIDER_METADATA = {
   openai: {
     name: "OpenAI",
     envVar: "OPENAI_API_KEY",
-  },
-  anthropic: {
-    name: "Anthropic",
-    envVar: "ANTHROPIC_API_KEY",
+    baseUrl: "https://api.openai.com/v1",
   },
   google: {
     name: "Google",
     envVar: "GOOGLE_GENERATIVE_AI_API_KEY",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
   },
   deepseek: {
     name: "DeepSeek",
     envVar: "DEEPSEEK_API_KEY",
+    baseUrl: "https://api.deepseek.com",
   },
   openrouter: {
     name: "OpenRouter",
     envVar: "OPENROUTER_API_KEY",
+    baseUrl: "https://openrouter.ai/api/v1",
   },
 } as const;
 
@@ -47,6 +47,22 @@ export function getProviderDisplayName(provider: SupportedProvider): string {
  */
 export function getProviderEnvVar(provider: SupportedProvider): string {
   return PROVIDER_METADATA[provider].envVar;
+}
+
+/**
+ * Get the OpenAI-compatible base URL for a provider
+ */
+export function getProviderBaseUrl(provider: SupportedProvider): string {
+  return PROVIDER_METADATA[provider].baseUrl;
+}
+
+/**
+ * Get a provider's API key from the environment (read at call time, never cached)
+ */
+export function getProviderApiKey(
+  provider: SupportedProvider
+): string | undefined {
+  return process.env[getProviderEnvVar(provider)];
 }
 
 /**

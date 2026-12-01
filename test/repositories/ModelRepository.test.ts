@@ -21,7 +21,7 @@ describe("ModelRepository Tests", () => {
 
       // Should have standard providers
       assert.ok("openai" in config);
-      assert.ok("anthropic" in config);
+      assert.ok("openrouter" in config);
       assert.ok("google" in config);
       assert.ok("deepseek" in config);
     });
@@ -85,14 +85,12 @@ describe("ModelRepository Tests", () => {
         assert.strictEqual(openaiConfig.defaultModel, "gpt-4o-mini");
       }
 
-      // Test Anthropic specifically
-      if ("anthropic" in config) {
-        const anthropicConfig = config.anthropic;
-        assert.strictEqual(anthropicConfig.name, "Anthropic");
-        assert.ok(anthropicConfig.models.length > 0);
-        assert.ok(
-          anthropicConfig.models.some((model) => model.includes("claude"))
-        );
+      // Test DeepSeek specifically
+      if ("deepseek" in config) {
+        const deepseekConfig = config.deepseek;
+        assert.strictEqual(deepseekConfig.name, "DeepSeek");
+        assert.ok(deepseekConfig.models.length > 0);
+        assert.ok(deepseekConfig.models.includes("deepseek-chat"));
       }
     });
 
@@ -108,6 +106,45 @@ describe("ModelRepository Tests", () => {
   });
 
   describe("validateModelsConfig() method", () => {
+    test("should ignore a leftover anthropic entry from an old config", () => {
+      setupRepository();
+
+      const config = {
+        openai: {
+          name: "OpenAI",
+          models: ["a"],
+          defaultModel: "a",
+          testModel: "a",
+        },
+        anthropic: {
+          name: "Anthropic",
+          models: ["c"],
+          defaultModel: "c",
+          testModel: "c",
+        },
+        google: {
+          name: "Google",
+          models: ["g"],
+          defaultModel: "g",
+          testModel: "g",
+        },
+        deepseek: {
+          name: "DeepSeek",
+          models: ["d"],
+          defaultModel: "d",
+          testModel: "d",
+        },
+        openrouter: {
+          name: "OpenRouter",
+          models: ["o"],
+          defaultModel: "o",
+          testModel: "o",
+        },
+      };
+
+      assert.doesNotThrow(() => modelRepository.validateModelsConfig(config));
+    });
+
     test("should validate correct configuration structure", () => {
       setupRepository();
 
@@ -116,11 +153,6 @@ describe("ModelRepository Tests", () => {
           name: "OpenAI",
           models: ["gpt-4o-mini", "gpt-4o"],
           defaultModel: "gpt-4o-mini",
-        },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude-3-5-haiku-20241022"],
-          defaultModel: "claude-3-5-haiku-20241022",
         },
         google: {
           name: "Google",
@@ -178,11 +210,6 @@ describe("ModelRepository Tests", () => {
           models: ["gpt-4o-mini"],
           defaultModel: "gpt-4o-mini",
         },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude"],
-          defaultModel: "claude",
-        },
         google: { name: "Google", models: ["gemini"], defaultModel: "gemini" },
         deepseek: {
           name: "DeepSeek",
@@ -210,11 +237,6 @@ describe("ModelRepository Tests", () => {
           models: ["gpt-4o-mini"],
           defaultModel: "gpt-4o-mini",
         },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude"],
-          defaultModel: "claude",
-        },
         google: { name: "Google", models: ["gemini"], defaultModel: "gemini" },
         deepseek: {
           name: "DeepSeek",
@@ -237,11 +259,6 @@ describe("ModelRepository Tests", () => {
           name: "OpenAI",
           models: "not-array", // Not array
           defaultModel: "gpt-4o-mini",
-        },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude"],
-          defaultModel: "claude",
         },
         google: { name: "Google", models: ["gemini"], defaultModel: "gemini" },
         deepseek: {
@@ -269,11 +286,6 @@ describe("ModelRepository Tests", () => {
           models: [], // Empty array
           defaultModel: "gpt-4o-mini",
         },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude"],
-          defaultModel: "claude",
-        },
         google: { name: "Google", models: ["gemini"], defaultModel: "gemini" },
         deepseek: {
           name: "DeepSeek",
@@ -299,11 +311,6 @@ describe("ModelRepository Tests", () => {
           name: "OpenAI",
           models: ["gpt-4o-mini", "gpt-4o"],
           defaultModel: "gpt-3.5-turbo", // Not in models array
-        },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude"],
-          defaultModel: "claude",
         },
         google: { name: "Google", models: ["gemini"], defaultModel: "gemini" },
         deepseek: {

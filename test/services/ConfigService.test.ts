@@ -16,11 +16,6 @@ describe("ConfigService Tests", () => {
           models: ["gpt-4o", "gpt-4o-mini", "gpt-3.5-turbo"],
           defaultModel: "gpt-4o-mini",
         },
-        anthropic: {
-          name: "Anthropic",
-          models: ["claude-3-5-haiku-20241022", "claude-3-5-sonnet-20241022"],
-          defaultModel: "claude-3-5-haiku-20241022",
-        },
         google: {
           name: "Google",
           models: [
@@ -54,7 +49,6 @@ describe("ConfigService Tests", () => {
 
       assert.ok(typeof configs === "object");
       assert.ok("openai" in configs);
-      assert.ok("anthropic" in configs);
       assert.ok("google" in configs);
       assert.ok("deepseek" in configs);
 
@@ -98,7 +92,7 @@ describe("ConfigService Tests", () => {
     test("should return configurations for all supported providers", () => {
       setupService();
 
-      const providers = ["openai", "anthropic", "google", "deepseek"];
+      const providers = ["openai", "google", "deepseek"];
 
       providers.forEach((provider) => {
         const config = configService.getProviderConfig(provider as any);
@@ -167,7 +161,7 @@ describe("ConfigService Tests", () => {
       assert.ok(validateCalled);
       assert.ok(validatedData);
       assert.ok("openai" in validatedData);
-      assert.ok("anthropic" in validatedData);
+      assert.ok("google" in validatedData);
     });
 
     test("should handle validation errors", () => {

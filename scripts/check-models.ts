@@ -45,16 +45,6 @@ const providers = {
     getModels: (data: ProviderResponse) =>
       data.data?.map((model: ProviderModel) => model.id) || [],
   },
-  anthropic: {
-    endpoint: "https://api.anthropic.com/v1/models",
-    headers: {
-      "x-api-key": process.env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-      "Content-Type": "application/json",
-    },
-    getModels: (data: ProviderResponse) =>
-      data.data?.map((model: ProviderModel) => model.id) || [],
-  },
   google: {
     endpoint: `https://generativelanguage.googleapis.com/v1beta/models?key=${process.env.GOOGLE_GENERATIVE_AI_API_KEY}`,
     headers: {},
@@ -189,7 +179,6 @@ async function main() {
   // Check environment variables
   const missingKeys = [];
   if (!process.env.OPENAI_API_KEY) missingKeys.push("OPENAI_API_KEY");
-  if (!process.env.ANTHROPIC_API_KEY) missingKeys.push("ANTHROPIC_API_KEY");
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY)
     missingKeys.push("GOOGLE_GENERATIVE_AI_API_KEY");
   if (!process.env.DEEPSEEK_API_KEY) missingKeys.push("DEEPSEEK_API_KEY");
