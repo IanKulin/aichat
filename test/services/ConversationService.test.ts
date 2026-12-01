@@ -280,10 +280,20 @@ describe("ConversationService Tests", () => {
 
     it("should cleanup old conversations", async () => {
       // Create conversations
-      await conversationService.createConversation({ title: "Conv 1" });
-      await conversationService.createConversation({ title: "Conv 2" });
+      const conv1 = await conversationService.createConversation({
+        title: "Conv 1",
+      });
+      const conv2 = await conversationService.createConversation({
+        title: "Conv 2",
+      });
 
-      // Simulate old conversations by deleting all within 0 days
+      // Backdate so updatedAt is strictly before the cutoff (avoids same-ms flake)
+      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const stored = (mockRepository as any).conversations;
+      stored.get(conv1.id).updatedAt = oneDayAgo;
+      stored.get(conv2.id).updatedAt = oneDayAgo;
+
+      // Delete everything older than 0 days
       const deletedCount = await conversationService.cleanupOldConversations(0);
 
       assert.strictEqual(deletedCount, 2, "Should delete all conversations");

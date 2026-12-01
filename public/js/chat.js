@@ -140,7 +140,6 @@ export async function sendMessage() {
       if (firstUserMessage && finalCurrentConv) {
         await generateAndSetTitle(firstUserMessage);
       }
-
     } else {
       throw new Error("No response received from server");
     }
