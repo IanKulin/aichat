@@ -40,8 +40,5 @@
     "eslint-config-prettier": "^10.1.5",
     "prettier": "^3.0.0",
     "supertest": "^7.1.1"
-  },
-  "allowScripts": {
-    "better-sqlite3@12.2.0": true
   }
 }
